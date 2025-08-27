@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仕事と介護の両立支援チャットボット</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+        /* スクロールバーのスタイル */
+        #chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        #chat-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        #chat-container::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 3px;
+        }
+        #chat-container::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        .bot-bubble {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .options-container {
+            animation: slideInUp 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideInUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="w-full max-w-lg mx-auto bg-white rounded-2xl shadow-2xl flex flex-col h-[80vh] max-h-[700px]">
+        <!-- ヘッダー -->
+        <header class="bg-teal-600 text-white p-4 rounded-t-2xl shadow-md flex items-center">
+            <svg class="w-8 h-8 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a2 2 0 01-2-2V7a2 2 0 012-2h6l2-2h2l-2 2z"></path></svg>
+            <h1 class="text-xl font-bold">仕事と介護の両立支援ボット</h1>
+        </header>
+
+        <!-- チャットコンテナ -->
+        <div id="chat-container" class="flex-1 p-6 overflow-y-auto bg-gray-50">
+            <!-- チャットメッセージがここに追加されます -->
+        </div>
+
+        <!-- オプションボタンコンテナ -->
+        <div id="options-container" class="p-4 border-t border-gray-200 bg-white rounded-b-2xl">
+            <!-- オプションボタンがここに追加されます -->
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chat-container');
+        const optionsContainer = document.getElementById('options-container');
+
+        // チャットの会話データ
+        const chatData = {
+            'start': {
+                message: 'こんにちは！「仕事と介護の両立支援ボット」です。<br>仕事と介護の両立に関するお悩みや疑問について、何でも聞いてくださいね。ご希望のメニューを選んでください。',
+                options: {
+                    'prep': '1. 介護が始まる前の準備',
+                    'company_support': '2. 会社の支援制度について',
+                    'public_support': '3. 公的な介護サービスについて',
+                    'care_manager': '4. ケアマネジャーへの相談準備'
+                },
+                isMainMenu: true
+            },
+            // 1. 介護が始まる前の準備
+            'prep': {
+                message: '介護は突然始まることもあります。元気なうちから親子で話し合っておくことが大切ですよ。<br>特に知りたい項目はどれですか？',
+                options: {
+                    'prep_wishes': 'A. 親の希望',
+                    'prep_life': 'B. 生活・経済状況',
+                    'prep_health': 'C. 健康状態',
+                    'prep_connections': 'D. 周囲とのつながり',
+                },
+                isSubMenu: true
+            },
+            'prep_wishes': {
+                message: '<b>親の希望（暮らし方や医療など）</b><br>以下の点について確認し、話し合ってみましょう。',
+                list: [
+                    '老後の生き方や介護が必要になった場合の暮らし方について、本人の希望を確認する',
+                    '子どもに介護されることへの抵抗感の有無',
+                    '在宅介護サービスを利用したいか',
+                    '介護施設に入居したいか',
+                    '最期はどこで暮らしたいか',
+                    '延命治療を希望するか'
+                ],
+                options: {},
+                parent: 'prep'
+            },
+            'prep_life': {
+                message: '<b>生活・経済状況</b><br>以下の点について確認し、話し合ってみましょう。',
+                list: [
+                    '1日や1週間の生活パターン',
+                    '生活上、不便に感じていること',
+                    '1か月の生活費や、それを年金や貯蓄など何で賄っているか',
+                    '預貯金、保険、年金などの財産状況',
+                    'マイナンバーカード、介護保険証、預金通帳、印鑑など大切な書類の保管場所'
+                ],
+                options: {},
+                parent: 'prep'
+            },
+            'prep_health': {
+                message: '<b>健康状態</b><br>以下の点について確認し、話し合ってみましょう。',
+                list: [
+                    '食事のとり方、耳の聞こえ方、トイレの状況',
+                    '歩き方、歩く速さ、つまずきなど動く様子',
+                    '物忘れの傾向（同じものを買っていないかなど）と、その頻度',
+                    '既往症や血圧などの健康状態',
+                    '服用している薬（市販薬含む）やサプリメント',
+                    'かかりつけ医'
+                ],
+                options: {},
+                parent: 'prep'
+            },
+            'prep_connections': {
+                message: '<b>周囲とのつながり</b><br>以下の点について確認し、話し合ってみましょう。',
+                list: [
+                    '親の趣味や楽しみ、好きな食べ物',
+                    '近所の友人や地域の活動仲間の名前・連絡先',
+                    '民生委員や配達員など、家族以外で安否を確認できる人の有無・連絡先'
+                ],
+                options: {},
+                parent: 'prep'
+            },
+            // 2. 会社の支援制度
+            'company_support': {
+                message: '法律で定められ、会社で利用できる両立支援制度の概要です。詳細はご自身の会社の担当部署にご確認ください。',
+                list: [
+                    '<b>介護休業:</b> 要介護状態の家族1人につき通算93日まで、3回を上限に取得可能。条件を満たせば給付金も受けられます。',
+                    '<b>介護休暇:</b> 対象家族が1人なら年5日、2人以上なら年10日まで取得可能。時間単位でも取得できます。',
+                    '<b>所定外労働の制限:</b> いわゆる残業の免除を請求できます。',
+                    '<b>時間外労働の制限:</b> 1か月24時間、1年150時間を超える時間外労働が制限されます。',
+                    '<b>深夜業の制限:</b> 午後10時～午前5時の労働が制限されます。',
+                    '<b>短時間勤務等の措置:</b> 短時間勤務、フレックス、時差出勤などのいずれかの制度を会社は設ける必要があります。'
+                ],
+                options: {},
+                isSubMenu: true
+            },
+            // 3. 公的な介護サービス
+            'public_support': {
+                message: '介護の基本となる公的サービスです。いざというときのために確認しておきましょう。',
+                options: {
+                    'public_insurance': 'A. 介護保険制度の基本',
+                    'public_center': 'B. 最初の相談先「地域包括支援センター」'
+                },
+                isSubMenu: true
+            },
+            'public_insurance': {
+                message: '<b>介護保険制度の基本</b><br>介護サービスを利用するための制度です。利用の流れは以下の通りです。',
+                list: [
+                    '<b>1. 申請:</b> 市区町村の窓口で「要介護（要支援）認定」の申請をします。',
+                    '<b>2. 調査:</b> 職員が自宅などを訪問し、心身の状況について聞き取り調査を行います。',
+                    '<b>3. 判定:</b> 調査結果と主治医の意見書を基に、どのくらいの介護が必要か判定されます。',
+                    '<b>4. プラン作成:</b> ケアマネジャーに依頼し、ケアプランを作成してもらいます。',
+                    '<b>5. 利用開始:</b> プランに基づきサービスを利用します。利用者負担は原則1割～3割です。'
+                ],
+                options: {},
+                parent: 'public_support'
+            },
+            'public_center': {
+                message: '<b>最初の相談先「地域包括支援センター」</b><br>高齢者やその家族のために、介護サービスや日常生活に関する相談を受け付けている地域の総合窓口です。',
+                list: [
+                    '市区町村が設置しており、保健師・社会福祉士などが配置されています。',
+                    '介護に関する最初の相談は、まずここに行うのが一般的です。',
+                    '介護サービスの申請は本人の居住地が基本となるため、親の住む地域のセンターがどこにあるか把握しておくと安心です。'
+                ],
+                options: {},
+                parent: 'public_support'
+            },
+            // 4. ケアマネジャーへの相談準備
+            'care_manager': {
+                message: '仕事と両立できる適切なケアプランを作成してもらうため、ケアマネジャーに伝えるべき情報を整理しておきましょう。',
+                options: {
+                    'cm_person': 'A. 介護が必要な本人について',
+                    'cm_self': 'B. あなた自身（介護者）について',
+                    'cm_company': 'C. 勤務先の両立支援制度について'
+                },
+                isSubMenu: true
+            },
+            'cm_person': {
+                message: '<b>介護が必要な本人について</b><br>本人の状況や意向を正確に伝えることが大切です。',
+                list: [
+                    '<b>健康状態:</b> 食事やトイレの状況、歩行の様子、物忘れの傾向、既往歴や服用薬など。',
+                    '<b>生活の様子:</b> 1日の生活パターン、趣味や楽しみ、好きな食べ物、近所の友人関係など。',
+                    '<b>本人の意向:</b> 在宅・施設の希望、最期をどこで暮らしたいかなど。'
+                ],
+                options: {},
+                parent: 'care_manager'
+            },
+            'cm_self': {
+                message: '<b>あなた自身（介護者）について</b><br>あなたの状況を伝えることで、無理のないプランを立てやすくなります。',
+                list: [
+                    '<b>介護に関すること:</b> あなたの介護に対する考え方、介護経験の有無、介護を分担できる兄弟姉- 姉妹の有無など。',
+                    '<b>仕事や生活のこと:</b> あなたの1日の生活パターン、健康状態、家庭状況、仕事内容、出社・帰宅時間、残業や出張の頻度など。'
+                ],
+                options: {},
+                parent: 'care_manager'
+            },
+            'cm_company': {
+                message: '<b>勤務先の両立支援制度について</b><br>利用できる制度を伝えることで、それを活用したケアプランの提案が受けられます。',
+                list: [
+                    '勤務先にどのような両立支援制度があるか。',
+                    'あなたがどの制度をどのように利用しようと考えているか（介護休業、短時間勤務、フレックスタイムなど）。'
+                ],
+                options: {},
+                parent: 'care_manager'
+            },
+        };
+
+        let conversationHistory = [];
+
+        // ボットのメッセージを表示する関数
+        function showBotMessage(html) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('mb-4', 'flex', 'bot-bubble');
+            messageElement.innerHTML = `
+                <div class="bg-teal-100 text-teal-800 rounded-full p-3 mr-3 self-start">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clip-rule="evenodd"></path></svg>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-md max-w-xs md:max-w-md">
+                    <p class="text-gray-700">${html}</p>
+                </div>
+            `;
+            chatContainer.appendChild(messageElement);
+            scrollToBottom();
+        }
+        
+        // ユーザーの選択を表示する関数
+        function showUserMessage(text) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('mb-4', 'flex', 'justify-end', 'bot-bubble');
+            messageElement.innerHTML = `
+                <div class="bg-blue-500 text-white p-4 rounded-lg shadow-md max-w-xs md:max-w-md">
+                    <p>${text}</p>
+                </div>
+            `;
+            chatContainer.appendChild(messageElement);
+            scrollToBottom();
+        }
+
+        // オプションボタンを表示する関数
+        function showOptions(options, parentKey = null, isMainMenu = false, isSubMenu = false) {
+            optionsContainer.innerHTML = '';
+            optionsContainer.classList.add('options-container');
+
+            const gridCols = Object.keys(options).length > 2 ? 'grid-cols-2' : 'grid-cols-1';
+            const buttonWrapper = document.createElement('div');
+            buttonWrapper.className = `grid ${gridCols} gap-3`;
+
+            for (const key in options) {
+                const button = document.createElement('button');
+                button.textContent = options[key];
+                button.className = 'w-full bg-teal-500 hover:bg-teal-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md transition-transform transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-opacity-75';
+                button.onclick = () => selectOption(key, options[key]);
+                buttonWrapper.appendChild(button);
+            }
+            optionsContainer.appendChild(buttonWrapper);
+
+            // 戻るボタンとホームボタンのコンテナ
+            const navigationWrapper = document.createElement('div');
+            navigationWrapper.className = 'flex gap-3 mt-4';
+
+            if (parentKey) {
+                const backButton = document.createElement('button');
+                backButton.innerHTML = `<svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg> 戻る`;
+                backButton.className = 'flex-1 flex items-center justify-center bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition';
+                backButton.onclick = () => selectOption(parentKey, '戻る');
+                navigationWrapper.appendChild(backButton);
+            }
+            
+            if (!isMainMenu && !isSubMenu) {
+                 const subMenuButton = document.createElement('button');
+                 subMenuButton.innerHTML = `<svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg> 一覧へ`;
+                 subMenuButton.className = 'flex-1 flex items-center justify-center bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition';
+                 subMenuButton.onclick = () => selectOption(parentKey, '一覧へ');
+                 navigationWrapper.appendChild(subMenuButton);
+            }
+
+            if (!isMainMenu) {
+                const homeButton = document.createElement('button');
+                homeButton.innerHTML = `<svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg> 最初から`;
+                homeButton.className = 'flex-1 flex items-center justify-center bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition';
+                homeButton.onclick = () => {
+                    chatContainer.innerHTML = '';
+                    selectOption('start', '最初から');
+                };
+                navigationWrapper.appendChild(homeButton);
+            }
+            
+            optionsContainer.appendChild(navigationWrapper);
+        }
+
+        // オプション選択時の処理
+        function selectOption(key, text) {
+            // ユーザーの選択を表示（ナビゲーションボタン以外）
+            if (text !== '戻る' && text !== '最初から' && text !== '一覧へ') {
+                showUserMessage(text);
+                conversationHistory.push(key);
+            } else if (text === '戻る' || text === '一覧へ') {
+                 conversationHistory.pop();
+            } else if (text === '最初から') {
+                 conversationHistory = [];
+            }
+
+
+            const nextNode = chatData[key];
+            
+            let messageHtml = nextNode.message;
+            if (nextNode.list) {
+                messageHtml += '<ul class="mt-3 list-disc list-inside space-y-2">';
+                nextNode.list.forEach(item => {
+                    messageHtml += `<li>${item}</li>`;
+                });
+                messageHtml += '</ul>';
+            }
+
+            setTimeout(() => {
+                showBotMessage(messageHtml);
+                showOptions(nextNode.options, nextNode.parent, nextNode.isMainMenu, nextNode.isSubMenu);
+            }, 500); // 少し遅延させて自然に見せる
+        }
+
+        // 自動スクロール
+        function scrollToBottom() {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // チャットボットを開始
+        function initializeChat() {
+            const startNode = chatData['start'];
+            showBotMessage(startNode.message);
+            showOptions(startNode.options, null, startNode.isMainMenu, startNode.isSubMenu);
+        }
+
+        initializeChat();
+    </script>
+</body>
+</html>
